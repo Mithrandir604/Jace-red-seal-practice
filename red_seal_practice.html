@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Red Seal Electrician — CEC Practice Quiz</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: system-ui, sans-serif; background: #f5f5f0; color: #1a1a18; padding: 1.5rem; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  h1 { font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+  .subtitle { font-size: 13px; color: #888; margin-bottom: 1.5rem; }
+  .score-bar { display: flex; gap: 16px; padding: 10px 16px; border-radius: 10px; background: #fff; border: 0.5px solid #ddd; font-size: 13px; color: #666; margin-bottom: 1rem; align-items: center; flex-wrap: wrap; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; margin-right: 5px; }
+  .dot.c { background: #639922; } .dot.w { background: #E24B4A; }
+  .progress { flex: 1; min-width: 80px; height: 5px; background: #eee; border-radius: 99px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #378ADD; border-radius: 99px; transition: width 0.3s; }
+  .cat-bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 1.25rem; }
+  .cat-btn { font-size: 12px; padding: 5px 12px; border-radius: 8px; border: 0.5px solid #ccc; background: #fff; color: #666; cursor: pointer; }
+  .cat-btn.active { background: #E6F1FB; border-color: #378ADD; color: #0C447C; font-weight: 500; }
+  .qcard { background: #fff; border: 0.5px solid #ddd; border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+  .q-label { font-size: 11px; color: #aaa; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .q-ref { font-size: 12px; color: #378ADD; margin-bottom: 10px; }
+  .q-text { font-size: 15px; line-height: 1.6; margin-bottom: 1.25rem; }
+  .options { display: flex; flex-direction: column; gap: 8px; }
+  .opt { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px; border-radius: 8px; border: 0.5px solid #ccc; background: #fafaf8; cursor: pointer; font-size: 14px; line-height: 1.5; transition: all 0.15s; }
+  .opt:hover:not(.locked) { border-color: #378ADD; background: #E6F1FB; color: #0C447C; }
+  .opt.selected { border-color: #378ADD; background: #E6F1FB; color: #0C447C; }
+  .opt.correct { border-color: #3B6D11; background: #EAF3DE; color: #27500A; }
+  .opt.wrong { border-color: #A32D2D; background: #FCEBEB; color: #791F1F; }
+  .opt-letter { font-weight: 500; min-width: 18px; }
+  .explanation { margin-top: 1rem; padding: 12px 14px; border-radius: 8px; background: #f5f5f0; border-left: 3px solid #378ADD; font-size: 13px; color: #555; line-height: 1.6; }
+  .actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .btn { padding: 8px 18px; border-radius: 8px; border: 0.5px solid #ccc; background: #fff; color: #333; cursor: pointer; font-size: 14px; font-weight: 500; }
+  .btn.primary { background: #E6F1FB; border-color: #378ADD; color: #0C447C; }
+  .btn:hover { background: #f0f0ee; }
+  .btn.primary:hover { background: #B5D4F4; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Red Seal Electrician — CEC Practice</h1>
+  <p class="subtitle">Canadian Electrical Code (CEC) exam preparation</p>
+
+  <div class="score-bar">
+    <span><span class="dot c"></span><span id="correct-count">0 correct</span></span>
+    <span><span class="dot w"></span><span id="wrong-count">0 incorrect</span></span>
+    <div class="progress"><div class="progress-fill" id="prog-fill" style="width:0%"></div></div>
+    <span id="q-counter" style="font-size:12px;">Q1</span>
+  </div>
+
+  <div class="cat-bar" id="cat-bar"></div>
+
+  <div class="qcard">
+    <div class="q-label" id="q-category"></div>
+    <div class="q-ref" id="q-ref"></div>
+    <div class="q-text" id="q-text"></div>
+    <div class="options" id="options"></div>
+    <div class="explanation" id="explanation" style="display:none"></div>
+  </div>
+
+  <div class="actions">
+    <button class="btn primary" id="next-btn" style="display:none" onclick="nextQuestion()">Next question →</button>
+    <button class="btn" onclick="restart()">Restart / shuffle</button>
+  </div>
+</div>
+
+<script>
+const allQ = [
+  { category:"Grounding & Bonding", ref:"CEC Rule 10-106", text:"What is the minimum size of a copper bonding conductor required for a service entrance with a 200A fuse or breaker?", options:["#4 AWG","#6 AWG","#2 AWG","#8 AWG"], answer:1, exp:"<strong>CEC Rule 10-106</strong> — For 200A services, the bonding conductor must be at least #6 AWG copper. Size is based on the ampere rating of the overcurrent device protecting the service conductors." },
+  { category:"Grounding & Bonding", ref:"CEC Rule 10-700", text:"A grounding electrode conductor connects the system to the grounding electrode. When using copper for a 200A service, what is the minimum required size?", options:["#2 AWG","#4 AWG","#6 AWG","#1/0 AWG"], answer:0, exp:"<strong>CEC Rule 10-700</strong> — For a 200A service, the grounding electrode conductor must be a minimum of #2 AWG copper. Don't confuse this with the bonding conductor size." },
+  { category:"Overcurrent Protection", ref:"CEC Rule 14-100", text:"A branch circuit supplies a 15A receptacle. What is the maximum allowable overcurrent device rating?", options:["20A","30A","15A","25A"], answer:2, exp:"<strong>CEC Rule 14-100</strong> — A circuit supplying a 15A receptacle must be protected by an overcurrent device rated no more than 15A." },
+  { category:"Overcurrent Protection", ref:"CEC Rule 14-104", text:"What percentage of a circuit's ampacity can continuous loads occupy to avoid nuisance tripping on standard breakers?", options:["100%","80%","90%","75%"], answer:1, exp:"<strong>CEC Rule 14-104</strong> — Continuous loads (3 hours or more) must not exceed 80% of the circuit's ampacity rating to prevent thermal stress on overcurrent devices." },
+  { category:"Wiring Methods", ref:"CEC Rule 12-012", text:"NMD90 cable passes through a bored hole in a wood stud, with the edge of the stud only 20mm from the cable. What protection is required?", options:["No protection — 20mm is sufficient","A steel nail plate at least 1.6mm thick","Replace with armoured cable","Seal the hole with fire caulk"], answer:1, exp:"<strong>CEC Rule 12-012</strong> — When cable passes through a framing member and the edge is less than 32mm from the cable, a steel plate at least 1.6mm thick must be installed to protect against fastener penetration." },
+  { category:"Wiring Methods", ref:"CEC Rule 12-508", text:"What is the maximum number of 90° bends permitted in a conduit run between two pull points?", options:["Two","Three","Four","Five"], answer:2, exp:"<strong>CEC Rule 12-508</strong> — A maximum of four quarter-bends (360° total) are allowed between pull points. More bends require an additional pull box to protect conductors from damage during pulling." },
+  { category:"Load Calculations", ref:"CEC Rule 8-200", text:"A single-family dwelling has 180 m² of habitable area. What is the basic load for service calculations?", options:["7,200 W","5,000 W","9,000 W","3,000 W"], answer:0, exp:"<strong>CEC Rule 8-200</strong> — Basic load is 40 W/m². 180 m² × 40 W = 7,200 W. This is the base load before adding specific loads like heating, dryer, and range." },
+  { category:"Load Calculations", ref:"CEC Rule 8-200", text:"When applying the CEC demand factor for a single electric range rated at 12 kW, what demand factor is used for service sizing?", options:["100%","80%","75%","65%"], answer:1, exp:"<strong>CEC Rule 8-200</strong> — For a single range rated 12 kW or less, an 80% demand factor applies (9,600 W used in calculation). All burners and oven are rarely at full power simultaneously." },
+  { category:"Motors & HVAC", ref:"CEC Rule 28-200", text:"A single-phase 240V motor has a full-load current of 16A. What is the minimum ampacity of the branch circuit conductors?", options:["16A","20A","25A","18A"], answer:1, exp:"<strong>CEC Rule 28-200</strong> — Motor branch circuit conductors must be rated at least 125% of full-load current. 16A × 1.25 = 20A minimum." },
+  { category:"Motors & HVAC", ref:"CEC Rule 28-306", text:"What is the maximum rating of an inverse-time breaker used to protect a 16A FLC single-phase motor for short-circuit protection?", options:["20A","40A","25A","32A"], answer:1, exp:"<strong>CEC Rule 28-306</strong> — Inverse-time breakers may be sized up to 250% of motor FLC for short-circuit protection. 16A × 2.5 = 40A maximum." },
+  { category:"Receptacles & Devices", ref:"CEC Rule 26-700", text:"In a kitchen, receptacles within what distance of a sink must be GFCI protected?", options:["1.0 m","1.5 m","0.9 m","2.0 m"], answer:1, exp:"<strong>CEC Rule 26-700</strong> — All receptacles within 1.5 m of a sink in a kitchen or bathroom must be GFCI protected. A critical wet-location rule on the exam." },
+  { category:"Receptacles & Devices", ref:"CEC Rule 26-710", text:"For a finished basement in a residential dwelling, GFCI protection is required for:", options:["Receptacles within 1.5m of water only","Unfinished portions only","All 15A and 20A receptacles throughout","Receptacles below grade only"], answer:2, exp:"<strong>CEC Rule 26-710</strong> — All 15A and 20A receptacles in a finished residential basement require GFCI protection — a commonly tested expansion of this rule." },
+  { category:"Services & Metering", ref:"CEC Rule 6-108", text:"A residential service entrance cable (overhead) must maintain what minimum clearance above a rooftop over which it passes?", options:["1.0 m","2.5 m","900 mm","3.7 m"], answer:1, exp:"<strong>CEC Rule 6-108</strong> — Overhead service conductors must maintain at least 2.5 m clearance above rooftops. Exceptions exist for steep pitches, but 2.5 m is the standard answer." },
+  { category:"Services & Metering", ref:"CEC Rule 6-206", text:"What is the minimum height above finished grade that a service entrance head (weatherhead) must be located?", options:["2.7 m","3.0 m","3.5 m","4.5 m"], answer:1, exp:"<strong>CEC Rule 6-206</strong> — The service entrance head must be at least 3.0 m above finished grade for safe clearance from traffic and proper utility connection." },
+  { category:"Hazardous Locations", ref:"CEC Section 18", text:"A Class I, Division 1 hazardous location contains flammable gases or vapours under what condition?", options:["Under abnormal conditions only","Under normal operating conditions","Only during maintenance","During ignition events"], answer:1, exp:"<strong>CEC Section 18</strong> — Class I, Division 1 means flammable gases/vapours are present under normal operating conditions. Division 2 applies only under abnormal conditions — a key distinction." }
+];
+
+const categories = ["All", ...new Set(allQ.map(q => q.category))];
+let currentCat = "All", filtered = [], idx = 0, answered = false, correct = 0, wrong = 0, seen = 0;
+
+function getFiltered() {
+  let q = currentCat === "All" ? [...allQ] : allQ.filter(q => q.category === currentCat);
+  return q.sort(() => Math.random() - 0.5);
+}
+
+function buildCats() {
+  document.getElementById('cat-bar').innerHTML = categories.map(c =>
+    `<button class="cat-btn ${c === currentCat ? 'active' : ''}" onclick="selectCat('${c}')">${c}</button>`
+  ).join('');
+}
+
+function selectCat(cat) {
+  currentCat = cat; correct = 0; wrong = 0; seen = 0;
+  filtered = getFiltered(); idx = 0;
+  updateScore(); buildCats(); showQ();
+}
+
+function showQ() {
+  if (idx >= filtered.length) { filtered = getFiltered(); idx = 0; }
+  const q = filtered[idx];
+  answered = false;
+  document.getElementById('q-category').textContent = q.category;
+  document.getElementById('q-ref').textContent = q.ref;
+  document.getElementById('q-text').textContent = q.text;
+  document.getElementById('explanation').style.display = 'none';
+  document.getElementById('next-btn').style.display = 'none';
+  document.getElementById('q-counter').textContent = 'Q' + (seen + 1);
+  const letters = ['A','B','C','D'];
+  document.getElementById('options').innerHTML = q.options.map((o, i) =>
+    `<div class="opt" onclick="pick(${i})" id="opt-${i}"><span class="opt-letter">${letters[i]}.</span><span>${o}</span></div>`
+  ).join('');
+}
+
+function pick(sel) {
+  if (answered) return;
+  answered = true; seen++;
+  const q = filtered[idx];
+  document.querySelectorAll('.opt').forEach(o => o.classList.add('locked'));
+  if (sel === q.answer) { document.getElementById('opt-' + sel).classList.add('correct'); correct++; }
+  else { document.getElementById('opt-' + sel).classList.add('wrong'); document.getElementById('opt-' + q.answer).classList.add('correct'); wrong++; }
+  const exp = document.getElementById('explanation');
+  exp.innerHTML = q.exp; exp.style.display = 'block';
+  document.getElementById('next-btn').style.display = 'inline-block';
+  updateScore();
+}
+
+function nextQuestion() { idx++; showQ(); }
+
+function restart() {
+  correct = 0; wrong = 0; seen = 0;
+  filtered = getFiltered(); idx = 0;
+  updateScore(); showQ();
+}
+
+function updateScore() {
+  document.getElementById('correct-count').textContent = correct + ' correct';
+  document.getElementById('wrong-count').textContent = wrong + ' incorrect';
+  const total = correct + wrong;
+  document.getElementById('prog-fill').style.width = (total > 0 ? Math.round(correct/total*100) : 0) + '%';
+}
+
+buildCats(); filtered = getFiltered(); showQ();
+</script>
+</body>
+</html>
